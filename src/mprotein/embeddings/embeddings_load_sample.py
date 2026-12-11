@@ -9,6 +9,13 @@ class h5py_Dataset_sample(Dataset):
         self.save_path = save_path
         self.dataset_path = os.path.join(self.save_path, "embeddings_sample.h5")
 
+    def __len__(self):
+        return
+
+    def __getitem__(self):
+        return
+
+
 
 class K_CV_Dataset(Dataset):
     def __init__(self, K_CV, validation_k, save_path, is_train=True):

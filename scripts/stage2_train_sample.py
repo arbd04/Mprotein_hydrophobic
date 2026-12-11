@@ -8,4 +8,4 @@ import h5py
 
 with h5py.File("data/embeddings/embeddings_sample.h5", "r") as f:
     for i in list(f.keys()):
-        print(f[i]['embedding'][:])
+        print(f[i][:])
