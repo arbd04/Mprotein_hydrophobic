@@ -16,7 +16,6 @@ from mprotein.models.core import Deeploc2_1, AttentionPoolingConfig, ModelConfig
 from mprotein.embeddings.embeddings_load import padding_collate_fn, K_CV_Dataset
 
 with open("configs/config_v1.yaml") as f:
-# with open("/content/drive/MyDrive/Github/Mprotein_hydrophobic/config_v1.yaml") as f:
     file = yaml.full_load(f)
     weight_path = file["weights_path"]
     DATA_PATH = file["data_path"]

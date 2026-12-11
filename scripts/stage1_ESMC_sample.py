@@ -22,12 +22,11 @@ df = df_raw.copy()
 df = df.head(10)
 
 
-with h5py.File(os.path.join(EMBEDDINGS_PATH, "embeddings_sample.h5"), "a") as f:
+with h5py.File(os.path.join(EMBEDDINGS_PATH, "embeddings_sample.h5"), "w") as f:
     for acc, seq in tqdm.tqdm(zip(df["ACC"], df["Sequence"]), total=len(df)):
         if acc in f:
             continue
-        grp_acc = f.create_group(acc)
-        grp_acc.create_dataset(
-            "embedding",
+        f.create_dataset(
+            acc,
             data=embeddings_extract(seq, MODEL_PRETRAINED, TOKENIZER, DEVICE),
         )

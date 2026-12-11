@@ -1,19 +1,18 @@
 import os
 import torch
-
 import h5py
 from torch.utils.data import Dataset
 from torch.nn.utils.rnn import pad_sequence
 
 
-def padding_collate_fn(batch):
-    embeddings = [item[0] for item in batch]
-    targets = [item[1] for item in batch]
-    # 미니배치(w. 패딩) & 마스크 생성
-    padded_embeddings = pad_sequence(embeddings, batch_first=True, padding_value=0)
-    attention_mask = (padded_embeddings.abs().sum(dim=-1) != 0).float()
-    targets = torch.stack(targets)
-    return padded_embeddings, targets, attention_mask
+# def padding_collate_fn(batch):
+#     embeddings = [item[0] for item in batch]
+#     targets = [item[1] for item in batch]
+#     # 미니배치(w. 패딩) & 마스크 생성
+#     padded_embeddings = pad_sequence(embeddings, batch_first=True, padding_value=0)
+#     attention_mask = (padded_embeddings.abs().sum(dim=-1) != 0).float()
+#     targets = torch.stack(targets)
+#     return padded_embeddings, targets, attention_mask
 
 
 class K_CV_Dataset(Dataset):
