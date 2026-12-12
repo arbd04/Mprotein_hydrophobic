@@ -6,12 +6,6 @@
 datasets_path: ./data/datasets/
 embeddings_path: ./data/embeddings/
 
-
-
-
-
-
-
 pdb_path: ./data/pdb/
 weights_path: ./data/weights/
 out_path: ./outputs/

@@ -1,141 +1,54 @@
-import os
 import torch
 import h5py
+import numpy as np
+import pandas as pd
 from torch.utils.data import Dataset
-from torch.nn.utils.rnn import pad_sequence
-
-class h5py_Dataset_sample(Dataset):
-    def __init__(self, save_path):
-        self.save_path = save_path
-        self.dataset_path = os.path.join(self.save_path, "embeddings_sample.h5")
-
-    def __len__(self):
-        return
-
-    def __getitem__(self):
-        return
 
 
-
-class K_CV_Dataset(Dataset):
-    def __init__(self, K_CV, validation_k, save_path, is_train=True):
-        self.save_path = save_path
-        self.path_x = os.path.join(self.save_path, f"embeddings.safetensors")
-        self.path_y = os.path.join(self.save_path, f"targets.safetensors")
-        self.handle_x = None
-        self.handle_y = None
-        if is_train:
-            self.train_part = [i for i in range(K_CV) if i != validation_k]
-        else:
-            self.train_part = [validation_k]
-        self.train_keys = []
-        with h5py.File(self.path_y, "r") as f:
-            all_keys = f.keys()
-            for p in self.train_part:
-                prefix = f"part_{p}_"
-                p_keys = [k for k in all_keys if k.startswith(prefix)]
-                self.train_keys.extend(p_keys)
-        self.train_keys.sort()
+class h5py_Dataset(Dataset):
+    def __init__(self, embedding, dataset, partition_except: int):
+        self.h5_file = None
+        self.embedding = embedding
+        df = pd.read_csv(dataset)
+        df = df.head(10)
+        self.df = df.loc[df["Partition"] != partition_except].reset_index(drop=True)
+        self.keys = self.df["ACC"].tolist()
+        self.labels = self.df[
+            ["Peripheral", "Transmembrane", "LipidAnchor", "Soluble"]
+        ].to_numpy(dtype=np.float32)
 
     def __len__(self):
-        return len(self.train_keys)
-
-    def open_files(self):
-        # 멀티프로세싱의 각 worker 안에서 파일을 처음 한 번만 엽니다. > 뭔말인지 잘 이해 못함 솔직히 num worker 각각이 핸들 한번씩 연다는말같긴한데..
-        if self.handle_x is None:
-            self.handle_x = safe_open(self.path_x, framework="pt")
-        if self.handle_y is None:
-            self.handle_y = safe_open(self.path_y, framework="pt")
-
-    def __del__(self):
-        if self.handle_x is not None:
-            self.handle_x = None
-        if self.handle_y is not None:
-            self.handle_y = None
+        return len(self.keys)
 
     def __getitem__(self, idx):
-        self.open_files()
-        key = self.train_keys[idx]
-        embedding = self.handle_x.get_tensor(key)
-        target = self.handle_y.get_tensor(key)
-        return embedding, target
+        if self.h5_file is None:
+            self.h5_file = h5py.File(self.embedding, "r")
+        key_acc = self.keys[idx]
+        x = torch.tensor(self.h5_file[key_acc][:], dtype=torch.float32)
+        y = torch.from_numpy(self.labels[idx])
+        return x, y
 
 
-"""
-@torch.no_grad()
-def topk_edges_from_adj(A, k=32, add_loop=True):
-    from torch_geometric.utils import add_self_loops
-    L = A.size(0)
-    A = A.clone()
-    k = min(k, L-1)
+# from torch.utils.data import DataLoader
+# from omegaconf import OmegaConf
 
-    vals, idx = torch.topk(A, k=k, dim=1)
-    row = torch.arange(L, device=A.device).unsqueeze(1).expand(L, k).reshape(-1)
-    col = idx.reshape(-1)
-    w = vals.reshape(-1)
+# cfg = OmegaConf.load("configs/config_v3_omegaconf.yaml")
 
-    edge_index = torch.stack([row, col], dim=0)
-    edge_weight = w
+# # 1. Dataset 생성 (경로와 제외할 partition 번호는 실제 값으로)
+# ds = h5py_Dataset(
+#     embedding=cfg.paths.embedding_sample,
+#     dataset=cfg.paths.dataset_raw,
+#     partition_except=0,
+# )
 
-    edge_index = torch.cat([edge_index, edge_index.flip(0)], dim=1)
-    edge_weight = torch.cat([edge_weight, edge_weight], dim=0)
+# # 2. 길이 및 단일 샘플 확인
+# print("Dataset 길이:", len(ds))
+# x, y = ds[0]
+# print("단일 샘플 x:", x.shape, x.dtype)
+# print("단일 샘플 y:", y.shape, y.dtype, y)
 
-    if add_loop:
-        edge_index, edge_weight = add_self_loops(edge_index, edge_weight=edge_weight, fill_value=1.0, num_nodes=L)
-
-    return edge_index, edge_weight
-
-
-class K_CV_PyGDataset(Dataset):
-    def __init__(self, K_CV, validation_k, k_, save_path, is_train=True):
-        self.k_ = k_
-        self.save_path = save_path
-        self.path_x = os.path.join(self.save_path, "embeddings.safetensors")
-        self.path_y = os.path.join(self.save_path, "targets.safetensors")
-        self.path_z = os.path.join(self.save_path, "maps.h5")
-        self.handle_x = None
-        self.handle_y = None
-        self.handle_z = None
-        if is_train:
-            self.train_part = [i for i in range(K_CV) if i != validation_k]
-        else:
-            self.train_part = [validation_k]
-        self.train_keys = []
-        with safe_open(self.path_y, framework="pt") as f:
-            all_keys = f.keys()
-            for p in self.train_part:
-                prefix = f"part_{p}_"
-                p_keys = [k for k in all_keys if k.startswith(prefix)]
-                self.train_keys.extend(p_keys)
-        self.train_keys.sort()
-
-    def __len__(self):
-        return len(self.train_keys)
-
-    def open_files(self):
-        if self.handle_x is None:
-            self.handle_x = safe_open(self.path_x, framework="pt")
-        if self.handle_y is None:
-            self.handle_y = safe_open(self.path_y, framework="pt")
-        if self.handle_z is None:
-            self.handle_z = h5py.File(self.path_z, "r")
-
-    def __del__(self):
-        if self.handle_x is not None:
-            self.handle_x = None
-        if self.handle_y is not None:
-            self.handle_y = None
-        if self.handle_z is not None:
-            self.handle_z.close()
-            self.handle_z = None
-
-    def __getitem__(self, idx):
-        self.open_files()
-        key = self.train_keys[idx]
-        embedding = self.handle_x.get_tensor(key)[1:-1]
-        target = self.handle_y.get_tensor(key)
-        graph = torch.from_numpy(self.handle_z[key]["contact_map"][:]).float()
-        edge_index, edge_weight = topk_edges_from_adj(graph, k=self.k_, add_loop=True)
-        data = Data(x=embedding, edge_index=edge_index, edge_weight=edge_weight, y=target)
-        return data
-"""
+# # 3. DataLoader 배치 동작 확인
+# loader = DataLoader(ds, batch_size=1, shuffle=True, num_workers=0)
+# batch_x, batch_y = next(iter(loader))
+# print("배치 x:", batch_x.shape)
+# print("배치 y:", batch_y.shape)
