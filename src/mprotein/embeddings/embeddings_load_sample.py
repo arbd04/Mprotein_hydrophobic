@@ -4,6 +4,7 @@ import numpy as np
 import pandas as pd
 from torch.utils.data import Dataset
 
+# h5py로 저장한 Dataset을 불러오는 Custom Dataset Library 정의하기
 
 class h5py_Dataset(Dataset):
     def __init__(self, embedding, dataset, partition_except: int):
