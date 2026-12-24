@@ -12,6 +12,7 @@ paths:
 
   dataset_raw: "${paths.datasets_dir}/dataset_from_deeploc2_1.csv"
   embedding_sample: "${paths.embeddings_dir}/embedding_sample.h5"
+  embedding_6b: "${paths.embeddings_dir}/embedding_6b.h5"
 
 
 # ETC
